@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Darts</title>
 <style>
-/* VOICE: a pub game hosted by a dramatic little man with a mustache; jokes everywhere, rules exact
+/* VOICE: a pub dart game; jokes everywhere, rules exact
    IDEA: a white dart hall where the wall behind the board keeps turning into somewhere worse
    PICTURE: the live board on a painted stage, directly under the title
    COLOUR and TYPE: white page, ink #1b1b1b, tomato #e63946, teal #1b998b; Times New Roman everywhere
@@ -25,11 +25,9 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .top h1{margin:0;font-size:clamp(40px,6vw,62px);line-height:1;font-weight:700;letter-spacing:-.01em}
 .top h1 i{font-weight:400}
 .top p{margin:6px 0 0;color:var(--soft);font-style:italic}
-.mute{border:2px solid var(--ink);background:#fff;border-radius:999px;padding:6px 18px;min-height:44px}
 </style>
 <header class="top">
   <div><h1>Darts</h1><p>Steady hand. Perfect timing. The board is judging you either way.</p></div>
-  <button class="mute" id="mute">Sound: on</button>
 </header>
 
 <style>
@@ -308,10 +306,6 @@ function scoreAt(lx,ly){
 function wob(t){const A=DIFFS[S.diff].wob*bg().wob;
   return[A*(Math.sin(t*1.7)+.6*Math.sin(t*3.3+1)+.3*Math.sin(t*7.1+2))/1.9,A*(Math.sin(t*1.3+.5)+.6*Math.sin(t*2.9+2)+.3*Math.sin(t*6.7))/1.9]}
 
-/* ---------- Sound ---------- */
-let AC=null,muted=!!store.muted;
-function audio(){if(AC||muted)return;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
-function tone(f0,f1,dur,type='sine',vol=.2,delay=0){if(!AC||muted)return;try{const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime+delay;o.type=type;o.frequency.setValueAtTime(f0,n);o.frequency.exponentialRampToValueAtTime(f1,n+dur);g.gain.setValueAtTime(vol,n);g.gain.exponentialRampToValueAtTime(.001,n+dur);o.connect(g).connect(AC.destination);o.start(n);o.stop(n+dur+.05)}catch(e){}}
 
 /* ---------- Drawing pieces ---------- */
 function drawBoard(T){
@@ -406,7 +400,6 @@ function comment(sc,res,q){
 
 /* ---------- Flow ---------- */
 function throwDart(){
-  audio();
   if(S.state==='over'){if(S.t>S.overAt+.6)newGame();return}
   if(S.state!=='aim')return;
   const d=DIFFS[S.diff],b=bg(),p=Math.sin(S.phase),[wx,wy]=wob(S.t),a=Math.abs(p);
@@ -417,7 +410,7 @@ function throwDart(){
   if(S.honk>S.t){tx+=gauss()*22;ty+=gauss()*22}
   S.lastQ=(a<.08?'Perfect':a<.25?'Good':a<.55?'Meh':'Yikes')+(a<.08?'':p<0?' (early)':' (late)');
   S.flight={sx:lerp(CX,tx,.5),sy:H+70,tx,ty,t0:S.t,dur:.38,col:COLS[S.stuck.length%3],q:a};
-  S.state='flight';tone(500,200,.18,'triangle',.06);
+  S.state='flight';
 }
 function land(){
   const f=S.flight,T=BT(S.t),[lx,ly]=toLocal(f.tx,f.ty,T),sc=scoreAt(lx,ly);
@@ -427,7 +420,7 @@ function land(){
   const shown=tax(sc.pts);
   S.turn.push(sc.label+(sc.pts?' · '+shown:''));
   S.pops.push({x:f.tx,y:f.ty-20,t0:S.t,txt:sc.pts?`${sc.label} · ${shown}`:'Miss',c:sc.pts?'#1b1b1b':'#e63946'});
-  if(!sc.pts)tone(220,70,.4,'sawtooth',.1);else{tone(170,60,.12,'triangle',.4);if(sc.num>=25||sc.mult===3){tone(880,1320,.2,'sine',.15,.05);tone(1320,1760,.25,'sine',.12,.2)}}
+  
   const res=MO().hit(sc)||{};
   comment(sc,res,f.q);
   if(res.over){S.state='ending';S.collectAt=S.t+.9;S.endRes=res}
@@ -443,7 +436,6 @@ function endGame(res){
   $('ovT').textContent=h;$('ovP').textContent=p;$('ovB').textContent=note;$('over').hidden=false;
   S.state='over';S.overAt=S.t;renderScore();
   say(res.win?'The crowd gives you a slow clap. It is the most sincere slow clap in history.':'The board is not angry. It is just disappointed. And a little angry.');
-  if(res.win){tone(523,523,.15,'sine',.2);tone(659,659,.15,'sine',.2,.15);tone(784,784,.3,'sine',.2,.3)}
 }
 function newGame(){
   MO().init();S.stuck=[];S.turn=[];S.pops=[];S.flight=null;S.state='aim';S.thrown=0;S.lastQ='';
@@ -470,12 +462,10 @@ $('bgs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('newg').addEventListener('click',e=>{e.currentTarget.blur();newGame()});
 $('again').addEventListener('click',e=>{e.currentTarget.blur();newGame()});
 $('throw').addEventListener('click',e=>{e.currentTarget.blur();throwDart()});
-$('mute').addEventListener('click',e=>{muted=!muted;store.muted=muted;save();e.currentTarget.textContent='Sound: '+(muted?'off':'on');e.currentTarget.blur();if(!muted)audio()});
-$('mute').textContent='Sound: '+(muted?'off':'on');
 
 let drag=false;
 function setAim(e){const r=cv.getBoundingClientRect();S.aim.x=Math.max(0,Math.min(W,(e.clientX-r.left)/r.width*W));S.aim.y=Math.max(0,Math.min(H,(e.clientY-r.top)/r.height*H))}
-cv.addEventListener('pointerdown',e=>{audio();drag=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}setAim(e);e.preventDefault()});
+cv.addEventListener('pointerdown',e=>{drag=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}setAim(e);e.preventDefault()});
 cv.addEventListener('pointermove',e=>{if(drag)setAim(e)});
 const stop=()=>{drag=false};cv.addEventListener('pointerup',stop);cv.addEventListener('pointercancel',stop);
 window.addEventListener('keydown',e=>{
@@ -495,7 +485,7 @@ function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;S.t+=dt;
   const d=DIFFS[S.diff];
   if(S.state==='aim'||S.state==='collect'){S.phase+=dt*d.spd*(M.spd||1)*(S.diff===2?1+.25*Math.sin(S.t*.9):1)}
-  if(S.bg===4&&S.t>S.nextHonk){S.honk=S.t+.9;S.nextHonk=S.t+(4+R()*6)/(1+S.diff*.25);tone(330,250,.22,'sawtooth',.14);tone(330,240,.3,'sawtooth',.14,.28)}
+  if(S.bg===4&&S.t>S.nextHonk){S.honk=S.t+.9;S.nextHonk=S.t+(4+R()*6)/(1+S.diff*.25);}
   if(S.state==='flight'&&S.t-S.flight.t0>=S.flight.dur)land();
   if(S.state==='collect'&&S.t>S.collectAt){S.stuck=[];S.turn=[];MO().turn?.();S.state='aim';renderScore()}
   if(S.state==='ending'&&S.t>S.collectAt)endGame(S.endRes);
